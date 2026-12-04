@@ -349,6 +349,41 @@ mod tests {
 	use super::*;
 
 	#[test]
+	fn empty_and_comment_only_documents_are_rejected() {
+		for input in [
+			"",
+			" \n\t",
+			"# comment\n",
+			"---\n...\n",
+			"---\n# comment\n...\n",
+		] {
+			assert_eq!(
+				parse_yaml(input),
+				Err("Empty YAML content".to_string()),
+				"{input:?}"
+			);
+		}
+	}
+
+	#[test]
+	fn mapping_without_key_separator_is_rejected() {
+		for input in ["missing separator", "key:value", "valid: true\nmissing"] {
+			let error = parse_yaml(input).unwrap_err();
+			assert!(
+				error.contains("Expected key-value pair"),
+				"{input:?}: {error}"
+			);
+		}
+	}
+
+	#[test]
+	fn mapping_rejects_unexpected_indentation_and_invalid_string_escape() {
+		let error = parse_yaml("first: true\n  second: false").unwrap_err();
+		assert!(error.contains("Inconsistent indentation"));
+		assert!(parse_yaml("value: \"bad\\q\"").is_err());
+	}
+
+	#[test]
 	fn test_parse_simple_yaml_mapping() {
 		let yaml_str = "default: true\nline-length: false\nmax-length: 80\n";
 		let val = parse_yaml(yaml_str).unwrap();

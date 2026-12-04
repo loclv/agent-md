@@ -942,6 +942,41 @@ mod tests {
 	use super::*;
 
 	#[test]
+	fn rejects_unpaired_utf16_surrogates() {
+		for input in [
+			r#""\uD800""#,
+			r#""\uD800\u0041""#,
+			r#""\uDC00""#,
+			r#""\uD800\uD800""#,
+		] {
+			assert!(JsonValue::parse(input).is_err(), "{input:?}");
+		}
+		assert_eq!(
+			JsonValue::parse(r#""\uD83D\uDE00""#).unwrap().as_str(),
+			Some("😀")
+		);
+	}
+
+	#[test]
+	fn rejects_raw_control_characters_in_strings() {
+		for control in ['\0', '\n', '\r', '\t', '\u{1f}'] {
+			let input = format!("\"before{control}after\"");
+			assert!(JsonValue::parse(&input).is_err(), "{input:?}");
+		}
+		assert_eq!(
+			JsonValue::parse(r#""\n\t""#).unwrap().as_str(),
+			Some("\n\t")
+		);
+	}
+
+	#[test]
+	fn rejects_incomplete_unicode_and_escape_sequences() {
+		for input in ["\"\\", "\"\\u", "\"\\u1", "\"\\u12", "\"\\u123"] {
+			assert!(JsonValue::parse(input).is_err(), "{input:?}");
+		}
+	}
+
+	#[test]
 	fn test_parse_primitives() {
 		assert_eq!(JsonValue::parse("null").unwrap(), JsonValue::Null);
 		assert_eq!(JsonValue::parse("true").unwrap(), JsonValue::Bool(true));

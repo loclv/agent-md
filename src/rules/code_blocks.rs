@@ -6,10 +6,21 @@ pub fn find_unclosed_code_block(content: &str) -> Option<usize> {
 	let mut code_block_start_line = 0;
 	let mut fence_char = '`';
 	let mut fence_length = 0;
+	let mut in_frontmatter = false;
 
 	for (line_idx, line) in content.lines().enumerate() {
 		let line_num = line_idx + 1;
 		let trimmed = line.trim();
+		if line_idx == 0 && trimmed == "---" {
+			in_frontmatter = true;
+			continue;
+		}
+		if in_frontmatter {
+			if crate::format::frontmatter::is_frontmatter_end(trimmed, line_idx) {
+				in_frontmatter = false;
+			}
+			continue;
+		}
 
 		let is_backtick_fence = trimmed.starts_with("```");
 		let is_tilde_fence = trimmed.starts_with("~~~");
@@ -31,8 +42,6 @@ pub fn find_unclosed_code_block(content: &str) -> Option<usize> {
 					let rest = &trimmed[current_fence_len..];
 					if rest.trim().is_empty() {
 						in_code_block = false;
-					} else {
-						return Some(code_block_start_line);
 					}
 				}
 			}
@@ -111,6 +120,18 @@ pub fn validate_code_blocks(content: &str) -> Option<Vec<LintError>> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn frontmatter_fences_do_not_affect_code_fence_validation() {
+		assert_eq!(
+			find_unclosed_code_block("---\nexample: |\n  ```\n---\n# Title\n"),
+			None
+		);
+		assert_eq!(
+			find_unclosed_code_block("---\nexample: |\n  ```\n---\n```rust\ncode"),
+			Some(5)
+		);
+	}
 
 	#[test]
 	fn test_validate_code_blocks_with_language() {
@@ -220,10 +241,11 @@ still inside
 	}
 
 	#[test]
-	fn test_find_unclosed_code_block_missing_closing_with_new_block() {
+	fn test_fence_with_info_inside_block_is_content() {
 		let content =
 			"```javascript\nconsole.log(1);\n// no closing fence\n\n```rust\nfn main() {}\n```";
-		assert_eq!(find_unclosed_code_block(content), Some(1));
+		assert_eq!(find_unclosed_code_block(content), None);
+		assert_eq!(find_unclosed_code_block("```rust\n```text\n"), Some(1));
 	}
 
 	#[test]

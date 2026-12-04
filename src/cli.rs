@@ -2,6 +2,40 @@
 
 use clap::{Parser, Subcommand};
 
+#[cfg(test)]
+mod argument_error_tests {
+	use super::*;
+	use clap::error::ErrorKind;
+
+	#[test]
+	fn required_command_arguments_are_rejected_when_missing() {
+		for args in [
+			vec!["agent-md", "read"],
+			vec!["agent-md", "write", "file.md"],
+			vec!["agent-md", "write-section", "file.md", "heading"],
+		] {
+			assert_eq!(
+				Cli::try_parse_from(args).unwrap_err().kind(),
+				ErrorKind::MissingRequiredArgument
+			);
+		}
+	}
+
+	#[test]
+	fn insert_rejects_non_numeric_line_number() {
+		let error = Cli::try_parse_from(["agent-md", "insert", "file.md", "not-a-number", "text"])
+			.unwrap_err();
+		assert_eq!(error.kind(), ErrorKind::ValueValidation);
+	}
+
+	#[test]
+	fn unknown_option_is_reported_as_an_error() {
+		let error =
+			Cli::try_parse_from(["agent-md", "read", "file.md", "--not-an-option"]).unwrap_err();
+		assert_eq!(error.kind(), ErrorKind::UnknownArgument);
+	}
+}
+
 /// Command-line arguments for agent-md.
 #[derive(Parser, Debug, Clone)]
 #[command(name = "agent-md")]

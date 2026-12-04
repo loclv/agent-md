@@ -7,11 +7,20 @@
 
 Format markdown files for LLMs and AI Agents:
 
+Heading text preserves trailing `#` characters unless whitespace separates them from a closing marker.
+Fenced code blocks support backticks and tildes, including longer fences around shorter ones.
+Fence-like lines with trailing text remain code until a valid closing fence appears.
+Fence markers in YAML frontmatter do not open Markdown code blocks.
+
 Configuration files with malformed JSON or non-mapping YAML are ignored.
 Malformed JSON includes truncated values, invalid delimiters, and invalid string escapes.
+JSON strings reject unpaired UTF-16 surrogates and unescaped control characters.
 JSONC comment removal preserves incomplete strings and lone slashes for JSON validation.
 Date and time utilities return errors for invalid calendar dates, times, and nanoseconds.
 Timestamp parsing also reports malformed time components and offsets.
+YAML configuration rejects empty documents, invalid mappings, and malformed quoted escapes.
+Inserting a top-level section into a nonempty file requires a final newline.
+Commands reject missing required arguments, unknown options, and non-numeric line numbers.
 An explicitly supplied missing configuration path does not fall back to a discovered file.
 Discovery selects the highest-priority existing configuration file even if it cannot be parsed.
 An explicitly selected markdownlint configuration remains usable when automatic markdownlint discovery is disabled.

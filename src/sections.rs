@@ -246,6 +246,34 @@ mod tests {
 	use super::*;
 
 	#[test]
+	fn insertion_rejects_nonempty_file_without_final_newline() {
+		for content in ["text", "# Title\nbody", " \nlast"] {
+			assert_eq!(
+				insert_section_content(content, "New", "Body"),
+				Err("File must end with newline before inserting section".to_string())
+			);
+		}
+		assert!(insert_section_content("", "New", "Body").is_ok());
+		assert!(insert_section_content("text\n", "New", "Body").is_ok());
+	}
+
+	#[test]
+	fn missing_section_returns_none() {
+		for content in ["", "ordinary text\n", "# Present\nbody\n"] {
+			assert_eq!(extract_section_content(content, "Absent"), None);
+			assert_eq!(find_section_range(content, "Absent"), None);
+		}
+	}
+
+	#[test]
+	fn section_end_stops_at_peer_or_parent_heading() {
+		let lines = ["body", "### child", "text", "## peer", "# parent"];
+		assert_eq!(find_section_end(&lines, 0, 2), 3);
+		assert_eq!(find_section_end(&lines, 4, 2), 4);
+		assert_eq!(find_section_end(&lines, lines.len(), 2), lines.len());
+	}
+
+	#[test]
 	fn extract_simple_section() {
 		let content = "# Title\n\n## Section\n\n### Subsection\n";
 		let result = extract_section_content(content, "Section").unwrap();

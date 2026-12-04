@@ -70,20 +70,29 @@ pub fn parse(content: &str) -> ParsedMarkdown {
 	let mut code_block_raw = String::new();
 	let mut code_block_lang = None;
 	let mut code_block_content = String::new();
+	let mut code_fence_char = '`';
+	let mut code_fence_len = 0;
 
 	while i < lines.len() {
 		let line = lines[i];
 		let trimmed = line.trim();
 
 		// Code Block handling
-		if trimmed.starts_with("```") {
+		if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+			let fence_char = trimmed.as_bytes()[0] as char;
+			let fence_len = trimmed.chars().take_while(|&c| c == fence_char).count();
 			if !in_code_block {
 				in_code_block = true;
-				code_block_lang = trimmed.strip_prefix("```").map(|s| s.trim().to_string());
+				code_fence_char = fence_char;
+				code_fence_len = fence_len;
+				code_block_lang = Some(trimmed[fence_len..].trim().to_string());
 				code_block_raw = line.to_string();
 				code_block_raw.push('\n');
 				code_block_content = String::new();
-			} else {
+			} else if fence_char == code_fence_char
+				&& fence_len >= code_fence_len
+				&& trimmed[fence_len..].trim().is_empty()
+			{
 				in_code_block = false;
 				code_block_raw.push_str(line);
 				code_block_raw.push('\n');
@@ -96,6 +105,11 @@ pub fn parse(content: &str) -> ParsedMarkdown {
 					content: code_block_content.clone(),
 					raw: code_block_raw.clone(),
 				});
+			} else {
+				code_block_content.push_str(line);
+				code_block_content.push('\n');
+				code_block_raw.push_str(line);
+				code_block_raw.push('\n');
 			}
 			i += 1;
 			continue;
@@ -158,9 +172,9 @@ pub fn parse(content: &str) -> ParsedMarkdown {
 				if rest.is_empty() || rest.starts_with(' ') || rest.starts_with('\t') {
 					let mut heading_text = rest.trim();
 					if heading_text.ends_with('#') {
-						let stripped = heading_text.trim_end_matches('#').trim_end();
-						if !stripped.is_empty() {
-							heading_text = stripped;
+						let stripped = heading_text.trim_end_matches('#');
+						if stripped.is_empty() || stripped.ends_with([' ', '\t']) {
+							heading_text = stripped.trim_end();
 						}
 					}
 					blocks.push(MarkdownBlock::Heading {
@@ -313,6 +327,80 @@ pub fn parse(content: &str) -> ParsedMarkdown {
 	}
 
 	ParsedMarkdown { blocks }
+}
+
+#[cfg(test)]
+mod heading_closing_tests {
+	use super::*;
+
+	#[test]
+	fn trailing_hashes_require_whitespace_to_close_heading() {
+		for (input, expected) in [
+			("# C#", "C#"),
+			("# title###", "title###"),
+			("# title ###", "title"),
+			("# title\t##", "title"),
+			("# ###", ""),
+		] {
+			let parsed = parse(input);
+			assert!(
+				matches!(&parsed.blocks[0], MarkdownBlock::Heading { text, .. } if text == expected),
+				"{input:?}"
+			);
+		}
+	}
+}
+
+#[cfg(test)]
+mod fence_regression_tests {
+	use super::*;
+
+	#[test]
+	fn frontmatter_fence_is_not_a_markdown_code_block() {
+		let parsed = parse("---\nexample: |\n  ```\n---\n# Title\n");
+		assert!(matches!(&parsed.blocks[0], MarkdownBlock::Frontmatter(_)));
+		assert!(
+			matches!(&parsed.blocks[1], MarkdownBlock::Heading { text, line: 5, .. } if text == "Title")
+		);
+	}
+
+	#[test]
+	fn fence_with_trailing_text_inside_code_is_preserved() {
+		for marker in ["```", "~~~"] {
+			let input = format!("{marker}text\n{marker}example\n# code\n{marker}\n# after");
+			let parsed = parse(&input);
+			assert!(
+				matches!(&parsed.blocks[0], MarkdownBlock::CodeBlock { content, .. } if content == &format!("{marker}example\n# code\n"))
+			);
+			assert!(
+				matches!(&parsed.blocks[1], MarkdownBlock::Heading { text, .. } if text == "after")
+			);
+		}
+	}
+
+	#[test]
+	fn preserves_shorter_and_different_fences_inside_blocks() {
+		for (input, language, content) in [
+			(
+				"````rust\n```\n# code\n~~~\n````\n# after",
+				"rust",
+				"```\n# code\n~~~\n",
+			),
+			(
+				"~~~python\n```\n# code\n~~~~\n# after",
+				"python",
+				"```\n# code\n",
+			),
+		] {
+			let parsed = parse(input);
+			assert!(
+				matches!(&parsed.blocks[0], MarkdownBlock::CodeBlock { language: Some(lang), content: body, .. } if lang == language && body == content)
+			);
+			assert!(
+				matches!(&parsed.blocks[1], MarkdownBlock::Heading { text, .. } if text == "after")
+			);
+		}
+	}
 }
 
 #[cfg(test)]

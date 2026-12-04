@@ -2,13 +2,22 @@
 
 `agent-md` has been structured and configured as a dual library and binary package that can be consumed both as a Rust library dependency and as a CLI binary tool.
 
+The Markdown parser preserves trailing hashes in heading text unless a closing hash sequence is separated by whitespace.
+Fenced code blocks retain shorter or differently marked fences as code, and close only with a matching marker of sufficient length.
+Fence-like lines with trailing text inside a block remain code and do not close it.
+Code fence validation skips YAML frontmatter while retaining original document line numbers.
+
 Configuration discovery returns no parsed configuration for malformed JSON, non-mapping YAML, or a missing explicit configuration path.
 An invalid existing file is still reported as present, and an explicitly selected markdownlint file bypasses the automatic discovery exclusion.
 Files containing invalid UTF-8 are reported as present but cannot be parsed; an explicit missing path suppresses target-based discovery.
 The JSON parser rejects truncated values, invalid collection delimiters, and malformed string escapes.
+It also rejects unpaired UTF-16 surrogates and raw control characters in strings.
 JSONC comment stripping preserves incomplete strings and lone slashes; an unfinished comment inside an incomplete object leaves invalid JSON.
 Date and time constructors validate calendar dates before time and nanosecond values.
 Timestamp parsing reports malformed time components, empty fractions, and malformed offsets as parse errors.
+YAML parsing reports empty documents, missing mapping separators, inconsistent mapping indentation, and malformed double-quoted escapes.
+Section helpers return no result for missing headings and reject top-level insertion into a nonempty file without a final newline.
+CLI argument parsing reports missing required values, unknown options, and non-numeric insertion line numbers.
 Discovery skips directories named like configuration files, but does not fall back when the selected configuration file is invalid. A markdownlint file cannot enable its own discovery exclusion.
 
 ## Changes Made

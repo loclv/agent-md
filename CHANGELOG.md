@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Ignore code fence markers in YAML frontmatter when checking for unclosed blocks.
+- Preserve fence-like code lines with trailing text until a valid closing fence.
+- Parse tilde fences and preserve shorter or differently marked fences inside code blocks.
+- Preserve trailing hashes in heading text when they are not separated by whitespace.
+
+### Tests
+
+- Cover empty YAML documents, malformed mappings, inconsistent indentation, and invalid quoted escapes.
+- Cover missing sections, section boundaries, and insertion without a final newline.
+- Cover missing CLI arguments, unknown options, and invalid insertion line numbers.
+- Cover unpaired JSON surrogate escapes, raw control characters, and incomplete escapes.
+
 ### Tests
 
 - Cover malformed configuration, non-mapping YAML, and missing explicit configuration paths.
