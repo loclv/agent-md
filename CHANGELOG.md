@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Tests
+
+- Cover malformed configuration, non-mapping YAML, and missing explicit configuration paths.
+- Cover invalid configuration status, explicit markdownlint files, and non-boolean ignore settings.
+- Cover invalid UTF-8, missing explicit overrides, and the ignore flag with a missing configuration.
+- Cover truncated JSON values, invalid delimiters, and malformed string escapes.
+- Cover invalid configuration priority, directories named as configuration files, and foreign discovery settings.
+- Cover incomplete JSONC strings and comments, and lone slashes outside comments.
+- Cover date and time validation boundaries, error precedence, and malformed date components.
+- Cover timestamp parsing errors for malformed time components, empty fractions, and offsets.
+
 ## [0.5.3] - 2026-11-10
 
 ### Fixed

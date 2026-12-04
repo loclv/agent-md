@@ -849,6 +849,108 @@ mod tests {
 	use super::*;
 
 	#[test]
+	fn timestamp_rejects_missing_or_invalid_time_components() {
+		for input in [
+			"2024-01-01T",
+			"2024-01-01T12",
+			"2024-01-01Taa:00",
+			"2024-01-01T12:bb",
+			"2024-01-01T12:00:cc",
+			"2024-01-01T12:00:00:01",
+		] {
+			assert!(
+				matches!(
+					DateTime::parse_rfc3339(input),
+					Err(DateTimeError::ParseError(_))
+				),
+				"{input:?}"
+			);
+		}
+	}
+
+	#[test]
+	fn timestamp_rejects_empty_fraction_and_malformed_offset() {
+		for input in [
+			"2024-01-01T12:00:00.Z",
+			"2024-01-01T12:00:00+1",
+			"2024-01-01T12:00:00+ab:cd",
+		] {
+			assert!(
+				matches!(
+					DateTime::parse_rfc3339(input),
+					Err(DateTimeError::ParseError(_))
+				),
+				"{input:?}"
+			);
+		}
+	}
+
+	#[test]
+	fn timestamp_propagates_invalid_calendar_and_time_errors() {
+		assert!(matches!(
+			DateTime::parse_rfc3339("2023-02-29T12:00:00Z"),
+			Err(DateTimeError::InvalidDate { .. })
+		));
+		assert!(matches!(
+			DateTime::parse_rfc3339("2024-02-29T24:00:00Z"),
+			Err(DateTimeError::InvalidTime { .. })
+		));
+	}
+
+	#[test]
+	fn invalid_calendar_boundaries_return_date_errors() {
+		for (year, month, day) in [(2024, 1, 0), (1900, 2, 29), (2024, 6, 31), (2024, 13, 1)] {
+			assert_eq!(
+				Date::new(year, month, day),
+				Err(DateTimeError::InvalidDate { year, month, day })
+			);
+		}
+		assert!(Date::new(2000, 2, 29).is_ok());
+	}
+
+	#[test]
+	fn datetime_validation_reports_first_invalid_component() {
+		assert_eq!(
+			DateTime::with_nanos(2023, 2, 29, 24, 60, 60, 1_000_000_000),
+			Err(DateTimeError::InvalidDate {
+				year: 2023,
+				month: 2,
+				day: 29
+			})
+		);
+		assert_eq!(
+			DateTime::with_nanos(2024, 2, 29, 24, 60, 60, 1_000_000_000),
+			Err(DateTimeError::InvalidTime {
+				hour: 24,
+				minute: 60,
+				second: 60
+			})
+		);
+		assert_eq!(
+			DateTime::with_nanos(2024, 2, 29, 23, 59, 59, 1_000_000_000),
+			Err(DateTimeError::InvalidNanos(1_000_000_000))
+		);
+		assert!(DateTime::with_nanos(2024, 2, 29, 23, 59, 59, 999_999_999).is_ok());
+	}
+
+	#[test]
+	fn malformed_date_components_return_parse_errors() {
+		for input in [
+			"",
+			"2024-01",
+			"2024-01-01-extra",
+			"year-01-01",
+			"2024-month-01",
+			"2024-01-day",
+		] {
+			assert!(
+				matches!(Date::parse(input), Err(DateTimeError::ParseError(_))),
+				"{input:?}"
+			);
+		}
+	}
+
+	#[test]
 	fn test_leap_year_calculation() {
 		assert!(is_leap_year(2000));
 		assert!(is_leap_year(2024));

@@ -1026,6 +1026,27 @@ mod tests {
 	}
 
 	#[test]
+	fn test_truncated_json_values_are_rejected() {
+		for input in ["[", "[1", "{", "{\"key\":", "\"unterminated", "tru", "nul"] {
+			assert!(JsonValue::parse(input).is_err(), "accepted {input:?}");
+		}
+	}
+
+	#[test]
+	fn test_invalid_object_and_array_delimiters_are_rejected() {
+		for input in ["[1 2]", "[1,,2]", "{\"a\":1 \"b\":2}", "{\"a\"::1}", "[}"] {
+			assert!(JsonValue::parse(input).is_err(), "accepted {input:?}");
+		}
+	}
+
+	#[test]
+	fn test_invalid_string_escapes_are_rejected() {
+		for input in [r#""\q""#, r#""\uZZZZ""#, r#""\u12""#] {
+			assert!(JsonValue::parse(input).is_err(), "accepted {input:?}");
+		}
+	}
+
+	#[test]
 	fn test_json_object_methods() {
 		let mut obj = JsonObject::with_capacity(4);
 		assert!(obj.is_empty());

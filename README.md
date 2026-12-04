@@ -7,6 +7,15 @@
 
 Format markdown files for LLMs and AI Agents:
 
+Configuration files with malformed JSON or non-mapping YAML are ignored.
+Malformed JSON includes truncated values, invalid delimiters, and invalid string escapes.
+JSONC comment removal preserves incomplete strings and lone slashes for JSON validation.
+Date and time utilities return errors for invalid calendar dates, times, and nanoseconds.
+Timestamp parsing also reports malformed time components and offsets.
+An explicitly supplied missing configuration path does not fall back to a discovered file.
+Discovery selects the highest-priority existing configuration file even if it cannot be parsed.
+An explicitly selected markdownlint configuration remains usable when automatic markdownlint discovery is disabled.
+
 ```bash
 agent-md README.md
 ```

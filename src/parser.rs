@@ -273,7 +273,8 @@ pub fn parse(content: &str) -> ParsedMarkdown {
 				}
 				if has_opened
 					&& tag_stack.is_empty()
-					&& !in_comment && !crate::format::html::is_html_block_start(current_trimmed)
+					&& !in_comment
+					&& !crate::format::html::is_html_block_start(current_trimmed)
 				{
 					break;
 				}

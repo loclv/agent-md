@@ -88,7 +88,8 @@ pub fn validate_table_syntax(line: &str) -> Vec<TableIssue> {
 				if chars[i] == '<' && i + 1 < chars.len() {
 					let next_c = chars[i + 1];
 					if next_c.is_ascii_alphabetic()
-						|| next_c == '/' || next_c == '!'
+						|| next_c == '/'
+						|| next_c == '!'
 						|| next_c == '?'
 					{
 						if let Some(tag_end) = crate::format::html::find_tag_end(&chars, i) {

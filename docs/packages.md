@@ -2,6 +2,15 @@
 
 `agent-md` has been structured and configured as a dual library and binary package that can be consumed both as a Rust library dependency and as a CLI binary tool.
 
+Configuration discovery returns no parsed configuration for malformed JSON, non-mapping YAML, or a missing explicit configuration path.
+An invalid existing file is still reported as present, and an explicitly selected markdownlint file bypasses the automatic discovery exclusion.
+Files containing invalid UTF-8 are reported as present but cannot be parsed; an explicit missing path suppresses target-based discovery.
+The JSON parser rejects truncated values, invalid collection delimiters, and malformed string escapes.
+JSONC comment stripping preserves incomplete strings and lone slashes; an unfinished comment inside an incomplete object leaves invalid JSON.
+Date and time constructors validate calendar dates before time and nanosecond values.
+Timestamp parsing reports malformed time components, empty fractions, and malformed offsets as parse errors.
+Discovery skips directories named like configuration files, but does not fall back when the selected configuration file is invalid. A markdownlint file cannot enable its own discovery exclusion.
+
 ## Changes Made
 
 1. Library Crate Root ([`src/lib.rs`](../src/lib.rs)):

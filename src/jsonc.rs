@@ -98,6 +98,35 @@ mod tests {
 	use crate::json::JsonValue;
 
 	#[test]
+	fn unterminated_string_and_escape_remain_invalid_after_stripping() {
+		for input in [
+			"{\"value\":\"unfinished // text",
+			"{\"value\":\"unfinished\\",
+		] {
+			let stripped = strip_json_comments(input);
+			assert_eq!(stripped, input);
+			assert!(JsonValue::parse(&stripped).is_err());
+		}
+	}
+
+	#[test]
+	fn unterminated_comment_inside_object_keeps_json_incomplete() {
+		let input = "{\"value\": 1, /* missing end\nmore";
+		let stripped = strip_json_comments(input);
+		assert_eq!(stripped, "{\"value\": 1, \n");
+		assert!(JsonValue::parse(&stripped).is_err());
+	}
+
+	#[test]
+	fn lone_slashes_are_preserved_and_rejected_as_json() {
+		for input in ["/", "{\"value\": /}", "[1 / 2]"] {
+			let stripped = strip_json_comments(input);
+			assert_eq!(stripped, input);
+			assert!(JsonValue::parse(&stripped).is_err());
+		}
+	}
+
+	#[test]
 	fn test_strip_json_comments_preserves_urls_in_strings() {
 		let content = "{\"url\": \"https://example.com//path\", \"other\": 1} // done";
 		let stripped = strip_json_comments(content);

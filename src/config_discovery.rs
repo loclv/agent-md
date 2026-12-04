@@ -402,3 +402,164 @@ pub fn get_config_status_with_options(
 		}
 	}
 }
+
+#[cfg(test)]
+mod exception_tests {
+	use super::*;
+
+	#[test]
+	fn invalid_high_priority_config_does_not_fall_back_to_valid_file() {
+		let dir =
+			std::env::temp_dir().join(format!("agent-md-invalid-priority-{}", std::process::id()));
+		fs::create_dir_all(&dir).unwrap();
+		let invalid = dir.join(".agent-md.json");
+		fs::write(&invalid, "{").unwrap();
+		fs::write(dir.join("agent-md.json"), "{}").unwrap();
+		assert_eq!(find_config_file(dir.to_str()).as_deref(), invalid.to_str());
+		assert!(read_config(dir.to_str()).is_none());
+		fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn directory_named_like_config_is_not_selected_as_a_file() {
+		let dir =
+			std::env::temp_dir().join(format!("agent-md-config-directory-{}", std::process::id()));
+		fs::create_dir_all(dir.join(".agent-md.json")).unwrap();
+		let valid = dir.join("agent-md.json");
+		fs::write(&valid, "{}").unwrap();
+		assert_eq!(find_config_file(dir.to_str()).as_deref(), valid.to_str());
+		assert!(read_config(dir.to_str()).is_some());
+		fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn foreign_config_cannot_enable_its_own_discovery_exclusion() {
+		let dir =
+			std::env::temp_dir().join(format!("agent-md-foreign-ignore-{}", std::process::id()));
+		fs::create_dir_all(&dir).unwrap();
+		let file = dir.join(".markdownlint.json");
+		fs::write(&file, r#"{"ignore-markdownlintrc":true}"#).unwrap();
+		assert!(!get_effective_ignore_markdownlintrc(
+			None,
+			file.to_str(),
+			false
+		));
+		assert!(read_config_with_options(file.to_str(), false).is_some());
+		fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn invalid_utf8_file_is_present_but_cannot_be_read_as_config() {
+		let dir =
+			std::env::temp_dir().join(format!("agent-md-invalid-utf8-{}", std::process::id()));
+		fs::create_dir_all(&dir).unwrap();
+		let file = dir.join("agent-md.json");
+		fs::write(&file, [0xff, 0xfe]).unwrap();
+		let path = file.to_string_lossy();
+		assert!(read_config(Some(&path)).is_none());
+		let status = get_config_status(Some(&path), true);
+		assert!(status.exists);
+		assert_eq!(status.path.as_deref(), Some(path.as_ref()));
+		assert!(status.config.is_none());
+		fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn missing_explicit_config_takes_precedence_over_target_config() {
+		let dir =
+			std::env::temp_dir().join(format!("agent-md-missing-override-{}", std::process::id()));
+		fs::create_dir_all(&dir).unwrap();
+		fs::write(dir.join("agent-md.json"), "{}").unwrap();
+		let target = dir.join("document.md");
+		let missing = dir.join("missing.json");
+		assert!(find_config_for_target(target.to_str(), None).is_some());
+		assert!(find_config_for_target(target.to_str(), missing.to_str()).is_none());
+		assert!(read_config_for_target(target.to_str(), missing.to_str()).is_none());
+		fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn cli_ignore_flag_works_even_with_missing_custom_config() {
+		let missing =
+			std::env::temp_dir().join(format!("agent-md-ignore-missing-{}", std::process::id()));
+		assert!(get_effective_ignore_markdownlintrc(
+			None,
+			missing.to_str(),
+			true
+		));
+		assert!(!get_effective_ignore_markdownlintrc(
+			None,
+			missing.to_str(),
+			false
+		));
+	}
+
+	#[test]
+	fn malformed_json_does_not_fall_back_to_yaml() {
+		assert!(parse_config_str("agent-md.json", "key: value").is_none());
+		assert!(parse_config_str("agent-md.jsonc", "{ broken").is_none());
+	}
+
+	#[test]
+	fn yaml_config_rejects_non_mapping_values() {
+		for content in ["", "hello", "- one\n- two"] {
+			assert!(
+				parse_config_str("config.yaml", content).is_none(),
+				"{content:?}"
+			);
+		}
+	}
+
+	#[test]
+	fn nonexistent_explicit_config_does_not_fall_back_to_discovery() {
+		let missing = std::env::temp_dir().join(format!("agent-md-missing-{}", std::process::id()));
+		let path = missing.to_string_lossy();
+		assert!(find_config_file(Some(&path)).is_none());
+		assert!(read_config(Some(&path)).is_none());
+	}
+
+	#[test]
+	fn invalid_config_is_reported_as_existing_without_content() {
+		let dir =
+			std::env::temp_dir().join(format!("agent-md-invalid-status-{}", std::process::id()));
+		fs::create_dir_all(&dir).unwrap();
+		let file = dir.join("agent-md.json");
+		fs::write(&file, "{ invalid").unwrap();
+		let path = file.to_string_lossy();
+		let status = get_config_status(Some(&path), true);
+		assert!(status.exists);
+		assert_eq!(status.path.as_deref(), Some(path.as_ref()));
+		assert!(status.config.is_none());
+		assert!(read_config(Some(&path)).is_none());
+		fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn explicitly_selected_markdownlint_file_is_not_ignored() {
+		let dir =
+			std::env::temp_dir().join(format!("agent-md-explicit-config-{}", std::process::id()));
+		fs::create_dir_all(&dir).unwrap();
+		let file = dir.join(".markdownlint.json");
+		fs::write(&file, "{}").unwrap();
+		let path = file.to_string_lossy();
+		assert_eq!(
+			find_config_file_with_options(Some(&path), true).as_deref(),
+			Some(path.as_ref())
+		);
+		assert!(read_config_with_options(Some(&path), true).is_some());
+		assert!(find_config_file_with_options(dir.to_str(), true).is_none());
+		fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn ignore_setting_requires_a_boolean_true() {
+		for content in [
+			r#"{"ignore-markdownlintrc":"true"}"#,
+			r#"{"ignore_markdownlintrc":1}"#,
+			"{}",
+		] {
+			let value = JsonValue::parse(content).unwrap();
+			assert!(!config_value_ignores_markdownlintrc(&value));
+		}
+	}
+}
